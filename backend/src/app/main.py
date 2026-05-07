@@ -2,6 +2,7 @@ from fastapi import FastAPI, HTTPException
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
 
+from src.agent.graph import build_agent
 from src.agent.llm_factory import ProviderNames, create_llm
 from src.app.tracing import get_tracer, setup_tracing
 
@@ -60,5 +61,30 @@ async def chat(request: ChatRequest) -> ChatResponse:
         return ChatResponse(
             reply=reply,
             model=getattr(llm, "model", request.model or ""),
+            provider=ProviderNames.ANTHROPIC.value,
+        )
+    
+@app.post("/agent", response_model=ChatResponse)
+async def agent(request: ChatRequest) -> ChatResponse:
+    """Send a message to the LangChain agent and return its reply."""
+    with _tracer.start_as_current_span("agent") as span:
+        span.set_attribute("openinference.span.kind", "CHAIN")
+        span.set_attribute("input.value", request.message)
+        if request.model:
+            span.set_attribute("llm.model_name", request.model)
+        span.set_attribute("llm.provider", ProviderNames.ANTHROPIC.value)
+
+        try:
+            agent = build_agent(provider=ProviderNames.ANTHROPIC, model=request.model)
+        except (RuntimeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+        result = await agent.ainvoke({"messages": [{"role": "user", "content": request.message}]})
+        reply = result["messages"][-1].content
+
+        span.set_attribute("output.value", reply)
+        return ChatResponse(
+            reply=reply,
+            model=getattr(agent, "model", request.model or ""),
             provider=ProviderNames.ANTHROPIC.value,
         )
