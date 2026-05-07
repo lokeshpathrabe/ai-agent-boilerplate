@@ -1,0 +1,60 @@
+version: "3.8"
+
+services:
+  backend:
+    build: ./backend
+    container_name: language-agent-backend
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - MONGODB_URI=mongodb://admin:password@mongodb:27017/language_agent?authSource=admin
+      - PHOENIX_COLLECTOR_ENDPOINT=http://phoenix:6006
+      - PHOENIX_PROJECT_NAME=language-agent
+    # env_file:
+    #   - .env  # Uncomment after creating .env from .env.example
+    depends_on:
+      - mongodb
+      - phoenix
+    networks:
+      - language-agent-network
+    volumes:
+      - ./backend:/app
+      - /app/__pycache__
+
+  mongodb:
+    image: mongo:7.0
+    container_name: language-agent-mongodb
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: password
+      MONGO_INITDB_DATABASE: language_agent
+    volumes:
+      - mongodb_data:/data/db
+      - ./docker/mongo-init:/docker-entrypoint-initdb.d
+    networks:
+      - language-agent-network
+
+  # Phoenix: LLM tracing and observability UI / OTLP collector
+  phoenix:
+    image: arizephoenix/phoenix:version-15.4.0
+    container_name: language-agent-phoenix
+    restart: unless-stopped
+    ports:
+      - "6006:6006"  # UI + OTLP HTTP collector
+      - "4317:4317"  # OTLP gRPC collector
+    volumes:
+      - phoenix_data:/mnt/data
+    networks:
+      - language-agent-network
+
+volumes:
+  mongodb_data:
+  phoenix_data:
+
+networks:
+  language-agent-network:
+    driver: bridge

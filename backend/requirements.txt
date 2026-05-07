@@ -1,0 +1,26 @@
+# Core dependencies
+fastapi==0.104.1
+uvicorn[standard]==0.24.0
+pydantic==2.5.0
+pydantic-settings==2.1.0
+
+# LangChain and providers
+langchain==0.1.0
+langchain-openai==0.0.8
+langchain-anthropic==0.0.2
+langchain-groq==0.0.1
+
+# Phoenix for LLM observability / tracing
+arize-phoenix-otel>=0.16.1
+openinference-instrumentation-langchain>=0.1.63
+opentelemetry-instrumentation-fastapi>=0.62b1
+
+# Database
+motor==3.3.2
+
+# Authentication
+python-jose[cryptography]==3.3.0
+bcrypt==4.1.2
+
+# Logging
+structlog==23.2.0
