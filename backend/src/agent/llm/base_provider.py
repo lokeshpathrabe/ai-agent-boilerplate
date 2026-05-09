@@ -3,26 +3,26 @@
 from __future__ import annotations
 
 import enum
-from threading import RLock
-from typing import Any, TypeVar
-
-from langchain_core.language_models.chat_models import BaseChatModel
+import os
 from abc import ABC, abstractmethod
-from typing import Any, ClassVar
-
-from langchain_core.language_models.chat_models import BaseChatModel
-from pydantic import Field, SecretStr
-from pydantic_settings import BaseSettings, SettingsConfigDict
 from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, ClassVar, TypeVar
+
+from dotenv import dotenv_values
+from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import BaseMessage
+from pydantic import BaseModel, Field, SecretStr
 
 ChatModelT = TypeVar("ChatModelT", bound=BaseChatModel)
+
 
 class ProviderNames(enum.Enum):
     ANTHROPIC = "anthropic"
     OPENROUTER = "open_router"
     OLLAMA = "ollama"
-    
+
+
 # --------------------------------------------------------------------------- #
 # Usage / cost tracking                                                       #
 # --------------------------------------------------------------------------- #
@@ -46,27 +46,52 @@ class UsageReport:
         return self.input_cost_usd + self.output_cost_usd
 
 
-class LLMSettings(BaseSettings):
-    """Provider configuration sourced from environment / .env file.
+_ENV_FILE = Path(".env")
 
-    Use :func:`reload_settings` to re-read values at runtime without restarting.
+
+def _read_provider_env(provider: ProviderNames, fields: list[str]) -> dict[str, str]:
+    """Read provider-prefixed values from process env, falling back to ``.env``.
+
+    Variables are looked up as ``<PROVIDER>_<FIELD>`` in upper case, e.g.
+    ``ANTHROPIC_API_KEY`` for ``ProviderNames.ANTHROPIC`` field ``api_key``.
+    """
+    prefix = f"{provider.name}_"
+    file_values = dotenv_values(_ENV_FILE) if _ENV_FILE.exists() else {}
+    out: dict[str, str] = {}
+    for field in fields:
+        env_name = (prefix + field).upper()
+        value = os.environ.get(env_name)
+        if value is None:
+            value = file_values.get(env_name)
+        if value is not None:
+            out[field] = value
+    return out
+
+
+class LLMSettings(BaseModel):
+    """Provider configuration with sensible defaults.
+
+    Values are populated by :meth:`from_env` using a provider-prefixed env
+    pattern (e.g. ``ANTHROPIC_API_KEY``, ``OLLAMA_BASE_URL``). Fields fall
+    back to the defaults declared here when the corresponding env var is
+    unset. An instance can also be constructed explicitly and passed to a
+    provider's constructor to override env-derived values.
     """
 
-    model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
-        extra="ignore",
-        case_sensitive=False,
-    )
-
     api_key: SecretStr | None = Field(default=None)
-    default_model: str = Field(default="claude-3-5-sonnet-latest")
+    default_model: str | None = Field(default=None)
     base_url: str | None = Field(default=None)
 
     request_timeout: float = Field(default=60.0)
     max_retries: int = Field(default=2)
     default_temperature: float = Field(default=0.7)
     default_max_tokens: int = Field(default=1024)
+
+    @classmethod
+    def from_env(cls, provider: ProviderNames) -> "LLMSettings":
+        values = _read_provider_env(provider, list(cls.model_fields.keys()))
+        return cls(**values)
+
 
 class BaseLLMProvider(ABC):
     """Adapter interface for LLM providers.
@@ -88,8 +113,14 @@ class BaseLLMProvider(ABC):
         model: str | None = None,
         settings: LLMSettings | None = None,
     ) -> None:
-        self._settings = settings or get_settings()
-        self.model = model or self._settings.default_model
+        self._settings = (
+            settings if settings is not None else LLMSettings.from_env(self.name)
+        )
+        import logging
+        logger = logging.getLogger(__name__)
+        logger.info(f"seetings from env {LLMSettings.from_env(self.name).dict(exclude={'api_key'})}")
+        logger.info(f"Initialized {self.name.value} provider with settings: {self._settings} and default model {self.default_model}")
+        self.model = model or self.default_model or self._settings.default_model
         self.client_cache: dict[str, BaseChatModel] = {}
 
         if self.model not in self.supported_models:
@@ -143,27 +174,3 @@ class BaseLLMProvider(ABC):
             input_cost_usd=input_tokens / 1_000_000 * in_per_mtok,
             output_cost_usd=output_tokens / 1_000_000 * out_per_mtok,
         )
-
-       
-
-
-_settings_lock = RLock()
-_settings: LLMSettings | None = None
-
-def get_settings() -> LLMSettings:
-    """Return the cached settings instance, creating it on first access."""
-    global _settings
-    with _settings_lock:
-        if _settings is None:
-            _settings = LLMSettings()
-        return _settings
-
-
-def reload_settings() -> LLMSettings:
-    """Re-read environment variables and refresh the cached settings."""
-    global _settings
-    with _settings_lock:
-        _settings = LLMSettings()
-        return _settings
-
-

@@ -1,8 +1,10 @@
 from typing import Any, ClassVar
-from src.agent.llm.base_provider import BaseLLMProvider, ProviderNames
+
 from langchain_openrouter import ChatOpenRouter
 
-OPENROUTER_MODELS= {
+from src.agent.llm.base_provider import BaseLLMProvider, ProviderNames
+
+OPENROUTER_MODELS = {
     "anthropic/claude-sonnet-4.6",
     "anthropic/claude-sonnet-4.5",
     "anthropic/claude-haiku-4.5",
@@ -12,6 +14,7 @@ OPENROUTER_MODELS= {
     "anthropic/claude-3.5-haiku-20241022",
     "anthropic/claude-3-opus-latest",
 }
+
 
 class OpenRouterProvider(BaseLLMProvider):
     name: ClassVar[ProviderNames] = ProviderNames.OPENROUTER
@@ -35,7 +38,6 @@ class OpenRouterProvider(BaseLLMProvider):
 
     def count_tokens(self, text: str) -> int:
         return self.get_cached_llm().get_num_tokens(text)
-    
+
     def invoke(self, messages: list[Any], **kwargs: Any) -> Any:
         return self.get_cached_llm(**kwargs).invoke(messages)
-       

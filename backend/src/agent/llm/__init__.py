@@ -1,8 +1,7 @@
 from .anthropic import AnthropicProvider
-from .ollama import OllamaProvider
-from .open_router import OpenRouterProvider
 from .base_provider import BaseLLMProvider, LLMSettings, ProviderNames, UsageReport
 from .factory import get_provider, init, list_available_models
+from .ollama import OllamaProvider
 from .open_router import OpenRouterProvider
 
 __all__ = [
@@ -16,4 +15,4 @@ __all__ = [
     "get_provider",
     "init",
     "list_available_models",
-    ]
+]

@@ -1,7 +1,9 @@
-from langchain_ollama import ChatOllama
 from typing import Any, ClassVar
-from src.agent.llm.base_provider import BaseLLMProvider, LLMSettings, ProviderNames
+
 from langchain_core.messages import BaseMessage
+from langchain_ollama import ChatOllama
+
+from src.agent.llm.base_provider import BaseLLMProvider, ProviderNames
 
 # Ollama runs locally, so all models have zero per-token cost. Listed models are
 # common defaults; any model pulled via `ollama pull <name>` can be added here.
@@ -29,23 +31,7 @@ DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434"
 
 SUPPORTED_OLLAMA_MODELS = (
     "llama3.2",
-    "llama3.2:1b",
-    "llama3.2:3b",
-    "llama3.1",
-    "llama3.1:8b",
-    "llama3.1:70b",
-    "llama3",
-    "mistral",
-    "mistral-nemo",
-    "qwen2.5",
-    "qwen2.5-coder",
-    "gemma2",
-    "gemma3",
-    "gemma4",
-    "phi3",
-    "phi4",
-    "deepseek-r1",
-    "codellama",
+    "gemma3:4b",
 )
 
 
@@ -56,18 +42,6 @@ class OllamaProvider(BaseLLMProvider):
     pricing: ClassVar[dict[str, tuple[float, float]]] = OLLAMA_PRICING
     supported_models: ClassVar[set[str]] = set(SUPPORTED_OLLAMA_MODELS)
     default_model: ClassVar[str] = "llama3.2"
-
-    def __init__(
-        self,
-        model: str | None = None,
-        settings: LLMSettings | None = None,
-    ) -> None:
-        super().__init__(model, settings)
-        if self.model not in self.pricing:
-            raise ValueError(
-                f"Unknown Ollama model {self.model!r}. "
-                f"Known: {sorted(self.pricing)}"
-            )
 
     def create_llm(self, **kwargs: Any) -> ChatOllama:
         params: dict[str, Any] = {

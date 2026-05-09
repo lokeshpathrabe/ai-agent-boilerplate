@@ -50,7 +50,7 @@ def setup_tracing(app: FastAPI) -> None:
                 endpoint=f"{endpoint.rstrip('/')}/v1/traces",
                 set_global_tracer_provider=False
             )
-            _tracer_provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(endpoint=endpoint)))
+            # _tracer_provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(endpoint=endpoint)))
         except Exception:
             logger.exception(
                 "Failed to register Phoenix tracer (endpoint=%s); tracing disabled",

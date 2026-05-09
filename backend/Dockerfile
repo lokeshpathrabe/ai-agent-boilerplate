@@ -13,7 +13,9 @@ RUN pip install --no-cache-dir poetry
 # Configure Poetry to not create virtualenvs inside the container
 ENV POETRY_VIRTUALENVS_CREATE=false \
     POETRY_NO_INTERACTION=1 \
-    POETRY_CACHE_DIR=/tmp/poetry_cache
+    POETRY_CACHE_DIR=/tmp/poetry_cache \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1
 
 # Copy dependency definitions and install Python dependencies
 COPY pyproject.toml poetry.lock .env ./

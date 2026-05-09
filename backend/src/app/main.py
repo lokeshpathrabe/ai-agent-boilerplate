@@ -6,6 +6,11 @@ from src.agent.graph import build_agent
 from src.agent.llm.base_provider import ProviderNames
 from src.agent.llm import init, AnthropicProvider
 from src.app.tracing import get_tracer, setup_tracing
+from src.app.logging_config import setup_logging
+import logging
+
+setup_logging()
+logger = logging.getLogger(__name__)
 
 app = FastAPI(
     title="Language Agent Backend",
@@ -39,6 +44,7 @@ async def health_check():
 @app.post("/chat", response_model=ChatResponse)
 async def chat(request: ChatRequest) -> ChatResponse:
     """Send a message to the Anthropic model and return its reply."""
+    logger.info("starting chat request processing")
     with _tracer.start_as_current_span("chat") as span:
         span.set_attribute("openinference.span.kind", "CHAIN")
         span.set_attribute("input.value", request.message)
@@ -75,7 +81,7 @@ async def agent(request: ChatRequest) -> ChatResponse:
         span.set_attribute("llm.provider", request.provider.value)
 
         try:
-            _agent = build_agent(provider=ProviderNames.ANTHROPIC, model=request.model)
+            _agent = build_agent(provider=request.provider, model=request.model)
         except (RuntimeError, ValueError) as exc:
             raise HTTPException(status_code=400, detail=str(exc))
 
@@ -86,5 +92,5 @@ async def agent(request: ChatRequest) -> ChatResponse:
         return ChatResponse(
             reply=reply,
             model=getattr(_agent, "model", request.model or ""),
-            provider=ProviderNames.ANTHROPIC.value,
+            provider=request.provider.value,
         )

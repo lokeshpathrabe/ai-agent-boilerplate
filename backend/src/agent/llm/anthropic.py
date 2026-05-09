@@ -1,22 +1,24 @@
-from langchain_anthropic import ChatAnthropic
 from typing import Any, ClassVar
-from src.agent.llm.base_provider import BaseLLMProvider, ProviderNames
+
+from langchain_anthropic import ChatAnthropic
 from langchain_core.messages import BaseMessage
+
+from src.agent.llm.base_provider import BaseLLMProvider, ProviderNames
 
 # Per-million-token pricing in USD (input, output). Update as Anthropic pricing
 # evolves; this is the source of truth for cost-tracking estimates.
 ANTHROPIC_PRICING: dict[str, tuple[float, float]] = {
     "claude-opus-4-6": (15.00, 75.00),
     "claude-sonnet-4-5": (3.00, 15.00),
-    "claude-haiku-4-5": (1.00, 5.00)
+    "claude-haiku-4-5": (1.00, 5.00),
 }
 
 
 SUPPORTED_ANTHROPIC_MODELS = [
-        "claude-opus-4-6",
-        "claude-sonnet-4-5",
-        "claude-haiku-4-5",
-    ]
+    "claude-opus-4-6",
+    "claude-sonnet-4-5",
+    "claude-haiku-4-5",
+]
 
 
 class AnthropicProvider(BaseLLMProvider):
