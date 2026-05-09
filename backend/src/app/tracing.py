@@ -48,6 +48,7 @@ def setup_tracing(app: FastAPI) -> None:
             _tracer_provider = register(
                 project_name=project_name,
                 endpoint=f"{endpoint.rstrip('/')}/v1/traces",
+                set_global_tracer_provider=False
             )
             _tracer_provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(endpoint=endpoint)))
         except Exception:

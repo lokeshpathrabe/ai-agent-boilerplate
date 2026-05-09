@@ -3,7 +3,8 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
 
 from src.agent.graph import build_agent
-from src.agent.llm_factory import ProviderNames, create_llm
+from src.agent.llm.base_provider import ProviderNames
+from src.agent.llm import init, AnthropicProvider
 from src.app.tracing import get_tracer, setup_tracing
 
 app = FastAPI(
@@ -19,7 +20,8 @@ _tracer = get_tracer("language-agent.app")
 class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1, description="User message to send to the model")
     system: str | None = Field(default=None, description="Optional system prompt")
-    model: str | None = Field(default=None, description="Override the default model")
+    model: str = Field(default=next(iter(AnthropicProvider.supported_models)), description="Override the default model")
+    provider: ProviderNames = Field(default=ProviderNames.ANTHROPIC, description="Override the default provider (e.g. 'anthropic')")
 
 
 class ChatResponse(BaseModel):
@@ -40,12 +42,11 @@ async def chat(request: ChatRequest) -> ChatResponse:
     with _tracer.start_as_current_span("chat") as span:
         span.set_attribute("openinference.span.kind", "CHAIN")
         span.set_attribute("input.value", request.message)
-        if request.model:
-            span.set_attribute("llm.model_name", request.model)
-        span.set_attribute("llm.provider", ProviderNames.ANTHROPIC.value)
+        span.set_attribute("llm.model_name", request.model)
+        span.set_attribute("llm.provider", request.provider.value)
 
         try:
-            llm = create_llm(ProviderNames.ANTHROPIC, model=request.model)
+            llm = init(provider_name=request.provider, model=request.model)
         except (RuntimeError, ValueError) as exc:
             raise HTTPException(status_code=400, detail=str(exc))
 
@@ -70,21 +71,20 @@ async def agent(request: ChatRequest) -> ChatResponse:
     with _tracer.start_as_current_span("agent") as span:
         span.set_attribute("openinference.span.kind", "CHAIN")
         span.set_attribute("input.value", request.message)
-        if request.model:
-            span.set_attribute("llm.model_name", request.model)
-        span.set_attribute("llm.provider", ProviderNames.ANTHROPIC.value)
+        span.set_attribute("llm.model_name", request.model)
+        span.set_attribute("llm.provider", request.provider.value)
 
         try:
-            agent = build_agent(provider=ProviderNames.ANTHROPIC, model=request.model)
+            _agent = build_agent(provider=ProviderNames.ANTHROPIC, model=request.model)
         except (RuntimeError, ValueError) as exc:
             raise HTTPException(status_code=400, detail=str(exc))
 
-        result = await agent.ainvoke({"messages": [{"role": "user", "content": request.message}]})
+        result = await _agent.ainvoke({"messages": [{"role": "user", "content": request.message}]})
         reply = result["messages"][-1].content
 
         span.set_attribute("output.value", reply)
         return ChatResponse(
             reply=reply,
-            model=getattr(agent, "model", request.model or ""),
+            model=getattr(_agent, "model", request.model or ""),
             provider=ProviderNames.ANTHROPIC.value,
         )
