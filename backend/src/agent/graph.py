@@ -7,9 +7,8 @@ from typing import Any
 
 from langchain.agents import create_agent
 
-from src.agent.prompts import CASUAL_COACH_PROMPT
-
 from .llm import ProviderNames, init
+from .tools.calculator import calculator
 
 def build_agent(
     provider: ProviderNames = ProviderNames.ANTHROPIC,
@@ -20,5 +19,6 @@ def build_agent(
     llm = init(provider, model, **llm_kwargs)
     return create_agent(
         model=llm,
-        system_prompt=CASUAL_COACH_PROMPT,
+        tools=[calculator],
+        system_prompt=("You are a helpful assistant that can perform basic arithmetic calculations. "),
     )

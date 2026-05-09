@@ -116,10 +116,6 @@ class BaseLLMProvider(ABC):
         self._settings = (
             settings if settings is not None else LLMSettings.from_env(self.name)
         )
-        import logging
-        logger = logging.getLogger(__name__)
-        logger.info(f"seetings from env {LLMSettings.from_env(self.name).dict(exclude={'api_key'})}")
-        logger.info(f"Initialized {self.name.value} provider with settings: {self._settings} and default model {self.default_model}")
         self.model = model or self.default_model or self._settings.default_model
         self.client_cache: dict[str, BaseChatModel] = {}
 
